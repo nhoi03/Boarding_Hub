@@ -6,11 +6,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class AIModelProperties {
 
     private String baseUrl;
-
     private String model;
-
     private double temperature;
-
     private int timeout;
 
     public String getBaseUrl() {

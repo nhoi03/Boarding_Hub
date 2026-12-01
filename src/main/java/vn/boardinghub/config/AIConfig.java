@@ -1,7 +1,7 @@
-
-package vn.boardinghub.config;
+package vn.boardinghub.ai.config;
 
 import vn.boardinghub.ai.model.AIModelProperties;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.client.RestClient;
@@ -10,9 +10,8 @@ import org.springframework.web.client.RestClient;
 public class AIConfig {
 
     @Bean
-    public RestClient ollamaRestClient(
-            AIModelProperties properties
-    ) {
+    public RestClient restClient(AIModelProperties properties) {
+
         return RestClient.builder()
                 .baseUrl(properties.getBaseUrl())
                 .build();

@@ -1,7 +1,7 @@
-
 package vn.boardinghub.ai.service;
 
 import vn.boardinghub.ai.model.AIModelProperties;
+
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
@@ -33,6 +33,15 @@ public class OllamaService {
             );
         }
 
+        // Kiểm tra cấu hình model
+        if (properties.getModel() == null
+                || properties.getModel().isBlank()) {
+
+            throw new IllegalStateException(
+                    "Chưa cấu hình tên AI model"
+            );
+        }
+
         // System Prompt dành riêng cho BoardingHub
         String systemPrompt = """
                 Bạn là trợ lý AI của BoardingHub,
@@ -56,12 +65,14 @@ public class OllamaService {
                 hoặc thay đổi dữ liệu hệ thống.
                 """;
 
-        // Tạo danh sách tin nhắn gửi tới Ollama
+        // Tạo danh sách messages
         List<Map<String, String>> messages = List.of(
+
                 Map.of(
                         "role", "system",
                         "content", systemPrompt
                 ),
+
                 Map.of(
                         "role", "user",
                         "content", message
@@ -70,47 +81,80 @@ public class OllamaService {
 
         // Tạo request body
         Map<String, Object> requestBody = Map.of(
+
                 "model", properties.getModel(),
+
                 "messages", messages,
+
                 "stream", false,
+
                 "options", Map.of(
-                        "temperature", properties.getTemperature()
+                        "temperature",
+                        properties.getTemperature()
                 )
         );
 
-        // Gửi HTTP POST đến Ollama
-        Map response = restClient.post()
-                .uri("/api/chat")
-                .body(requestBody)
-                .retrieve()
-                .body(Map.class);
+        try {
 
-        // Kiểm tra response
-        if (response == null) {
+            System.out.println("========== OLLAMA REQUEST ==========");
+            System.out.println("Model: " + properties.getModel());
+            System.out.println("Message: " + message);
+
+            // Gửi HTTP POST đến Ollama
+            Map<String, Object> response =
+                    restClient.post()
+                            .uri("/api/chat")
+                            .body(requestBody)
+                            .retrieve()
+                            .body(Map.class);
+
+            // Kiểm tra response
+            if (response == null) {
+
+                throw new RuntimeException(
+                        "Ollama không trả về dữ liệu"
+                );
+            }
+
+            // Lấy object message
+            Object messageObject = response.get("message");
+
+            if (!(messageObject instanceof Map<?, ?> responseMessage)) {
+
+                throw new RuntimeException(
+                        "Không tìm thấy message trong response Ollama"
+                );
+            }
+
+            // Lấy content
+            Object content = responseMessage.get("content");
+
+            if (content == null
+                    || content.toString().isBlank()) {
+
+                throw new RuntimeException(
+                        "Ollama trả về nội dung rỗng"
+                );
+            }
+
+            String reply = content.toString();
+
+            System.out.println("========== OLLAMA RESPONSE ==========");
+            System.out.println(reply);
+
+            return reply;
+
+        } catch (Exception e) {
+
+            System.err.println("========== OLLAMA ERROR ==========");
+            System.err.println("Message: " + e.getMessage());
+
+            e.printStackTrace();
+
             throw new RuntimeException(
-                    "Ollama không trả về dữ liệu"
+                    "Lỗi khi gọi Ollama: " + e.getMessage(),
+                    e
             );
         }
-
-        // Lấy object message trong response
-        Map responseMessage = (Map) response.get("message");
-
-        if (responseMessage == null) {
-            throw new RuntimeException(
-                    "Không tìm thấy nội dung phản hồi AI"
-            );
-        }
-
-        // Lấy nội dung AI
-        Object content = responseMessage.get("content");
-
-        if (content == null) {
-            throw new RuntimeException(
-                    "Nội dung AI trả về rỗng"
-            );
-        }
-
-        return content.toString();
     }
 }
-

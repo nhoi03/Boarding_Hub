@@ -1,9 +1,8 @@
-
 package vn.boardinghub.ai.controller;
 
+import vn.boardinghub.ai.service.OllamaService;
 import vn.boardinghub.ai.dto.AIChatRequest;
 import vn.boardinghub.ai.dto.AIChatResponse;
-import vn.boardinghub.ai.service.OllamaService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -17,46 +16,27 @@ public class AIController {
         this.ollamaService = ollamaService;
     }
 
-    /**
-     * API chat với AI BoardingHub.
-     */
     @PostMapping("/chat")
     public ResponseEntity<AIChatResponse> chat(
-            @RequestBody AIChatRequest request
-    ) {
+            @RequestBody AIChatRequest request) {
 
-        // Kiểm tra request
-        if (request == null
-                || request.getMessage() == null
-                || request.getMessage().isBlank()) {
-
-            return ResponseEntity.badRequest()
-                    .body(new AIChatResponse(
-                            "Tin nhắn không được để trống"
-                    ));
-        }
+        System.out.println("========== AI CONTROLLER ==========");
+        System.out.println("Message: " + request.getMessage());
 
         try {
+            String reply = ollamaService.chat(request.getMessage());
 
-            // Gọi Service xử lý AI
-            String reply = ollamaService.chat(
-                    request.getMessage()
-            );
+            System.out.println("AI REPLY: " + reply);
 
-            // Trả kết quả về client
-            AIChatResponse response =
-                    new AIChatResponse(reply);
-
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(new AIChatResponse(reply));
 
         } catch (Exception e) {
 
-            // Nếu AI xảy ra lỗi
+            System.err.println("========== AI CONTROLLER ERROR ==========");
+            e.printStackTrace();
+
             return ResponseEntity.internalServerError()
-                    .body(new AIChatResponse(
-                            "Không thể kết nối AI. "
-                            + "Vui lòng thử lại sau."
-                    ));
+                    .body(new AIChatResponse(e.getMessage()));
         }
     }
 }

@@ -1,10 +1,11 @@
 spring:
- datasource:
-  url: ${DB_URL:jdbc:mysql://localhost:3306/boardinghub?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Ho_Chi_Minh}
-  username: ${DB_USERNAME:root}
-  password: ${DB_PASSWORD:}
-  driver-class-name: com.mysql.cj.jdbc.Driver
- # Local AI
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/boardinghub?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Ho_Chi_Minh}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+# Local AI - Ollama
 ai:
   ollama:
     base-url: http://localhost:11434
