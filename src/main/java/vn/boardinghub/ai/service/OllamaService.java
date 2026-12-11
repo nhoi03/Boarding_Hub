@@ -1,10 +1,13 @@
 package vn.boardinghub.ai.service;
 
+import vn.boardinghub.ai.dto.AIChatRequest;
 import vn.boardinghub.ai.model.AIModelProperties;
 
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -22,10 +25,27 @@ public class OllamaService {
         this.properties = properties;
     }
 
+    public String modelName() {
+        return properties.getModel();
+    }
+
+    public boolean reachable() {
+        try {
+            restClient.get()
+                    .uri("/api/tags")
+                    .retrieve()
+                    .toBodilessEntity();
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
     /**
      * Gửi câu hỏi tới Ollama và nhận câu trả lời.
      */
-    public String chat(String message) {
+    public String chat(AIChatRequest request) {
+        String message = request == null ? null : request.getMessage();
 
         if (message == null || message.isBlank()) {
             throw new IllegalArgumentException(
@@ -33,7 +53,6 @@ public class OllamaService {
             );
         }
 
-        // Kiểm tra cấu hình model
         if (properties.getModel() == null
                 || properties.getModel().isBlank()) {
 
@@ -42,42 +61,30 @@ public class OllamaService {
             );
         }
 
-        // System Prompt dành riêng cho BoardingHub
-        String systemPrompt = """
-                Bạn là trợ lý AI của BoardingHub,
-                một hệ thống quản lý phòng trọ và chi phí sinh hoạt.
+        String systemPrompt = knowledge();
 
-                Nhiệm vụ của bạn:
-                1. Hỗ trợ người dùng tìm hiểu về phòng trọ.
-                2. Giải thích tiền thuê, điện, nước và các khoản phí.
-                3. Hướng dẫn về hợp đồng thuê phòng.
-                4. Hỗ trợ các vấn đề liên quan đến người thuê.
-                5. Giải thích các tính năng của hệ thống BoardingHub.
-                6. Trả lời bằng tiếng Việt rõ ràng, thân thiện.
-                7. Nếu không có dữ liệu thực tế, hãy nói rõ
-                   rằng bạn chưa có dữ liệu để xác nhận.
+        String context = request.getContext();
+        if (context != null && !context.isBlank()) {
+            systemPrompt = systemPrompt + "\n\nSổ đang mở:\n" + clip(context, 8000);
+        }
 
-                Bạn không được tự ý khẳng định phòng còn trống,
-                giá phòng thực tế, thông tin người thuê,
-                hóa đơn hoặc giao dịch nếu chưa được cung cấp dữ liệu.
+        List<Map<String, String>> messages = new ArrayList<>();
+        messages.add(Map.of("role", "system", "content", systemPrompt));
 
-                Không được tự ý thực hiện giao dịch tài chính
-                hoặc thay đổi dữ liệu hệ thống.
-                """;
+        List<AIChatRequest.Turn> history = request.getHistory();
+        if (history != null) {
+            int from = Math.max(0, history.size() - 8);
+            for (int i = from; i < history.size(); i++) {
+                AIChatRequest.Turn turn = history.get(i);
+                if (turn == null || turn.getContent() == null || turn.getContent().isBlank()) {
+                    continue;
+                }
+                String role = "assistant".equals(turn.getRole()) ? "assistant" : "user";
+                messages.add(Map.of("role", role, "content", clip(turn.getContent(), 2000)));
+            }
+        }
 
-        // Tạo danh sách messages
-        List<Map<String, String>> messages = List.of(
-
-                Map.of(
-                        "role", "system",
-                        "content", systemPrompt
-                ),
-
-                Map.of(
-                        "role", "user",
-                        "content", message
-                )
-        );
+        messages.add(Map.of("role", "user", "content", clip(message, 2000)));
 
         // Tạo request body
         Map<String, Object> requestBody = Map.of(
@@ -90,7 +97,9 @@ public class OllamaService {
 
                 "options", Map.of(
                         "temperature",
-                        properties.getTemperature()
+                        properties.getTemperature(),
+                        "num_ctx",
+                        8192
                 )
         );
 
@@ -137,7 +146,15 @@ public class OllamaService {
                 );
             }
 
-            String reply = content.toString();
+            String reply = content.toString()
+                    .replaceAll("(?s)<think>.*?</think>", "")
+                    .trim();
+
+            if (reply.isBlank()) {
+                throw new RuntimeException(
+                        "Ollama trả về nội dung rỗng"
+                );
+            }
 
             System.out.println("========== OLLAMA RESPONSE ==========");
             System.out.println(reply);
@@ -156,5 +173,21 @@ public class OllamaService {
                     e
             );
         }
+    }
+
+    private static String knowledge() {
+        try (var in = OllamaService.class.getResourceAsStream("/ai/boardinghub-knowledge.txt")) {
+            if (in == null) {
+                return "Bạn là trợ lý BoardingHub. Trả lời tiếng Việt theo sổ được cung cấp, không bịa số liệu.";
+            }
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).trim();
+        } catch (Exception e) {
+            return "Bạn là trợ lý BoardingHub. Trả lời tiếng Việt theo sổ được cung cấp, không bịa số liệu.";
+        }
+    }
+
+    private static String clip(String value, int max) {
+        String trimmed = value.trim();
+        return trimmed.length() <= max ? trimmed : trimmed.substring(0, max);
     }
 }

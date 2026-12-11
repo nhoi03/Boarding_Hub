@@ -3,6 +3,7 @@ package vn.boardinghub.ai.controller;
 import vn.boardinghub.ai.service.OllamaService;
 import vn.boardinghub.ai.dto.AIChatRequest;
 import vn.boardinghub.ai.dto.AIChatResponse;
+import vn.boardinghub.ai.dto.AIStatusResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -16,6 +17,11 @@ public class AIController {
         this.ollamaService = ollamaService;
     }
 
+    @GetMapping("/status")
+    public AIStatusResponse status() {
+        return new AIStatusResponse(ollamaService.modelName(), ollamaService.reachable());
+    }
+
     @PostMapping("/chat")
     public ResponseEntity<AIChatResponse> chat(
             @RequestBody AIChatRequest request) {
@@ -24,7 +30,7 @@ public class AIController {
         System.out.println("Message: " + request.getMessage());
 
         try {
-            String reply = ollamaService.chat(request.getMessage());
+            String reply = ollamaService.chat(request);
 
             System.out.println("AI REPLY: " + reply);
 
